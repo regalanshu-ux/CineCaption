@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CineCaption</title>
+    <style>
+      :root { color-scheme: dark; font-family: "Segoe UI", sans-serif; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b1120; color: #e5e7eb; }
+      main { width: min(760px, calc(100% - 40px)); padding: 28px; border: 1px solid #263449; border-radius: 16px; background: #111827; box-shadow: 0 24px 70px #0007; }
+      h1 { margin: 0 0 6px; color: #93c5fd; }
+      p { color: #9ca3af; }
+      .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 22px 0; }
+      button, select { padding: 10px 14px; color: white; border: 0; border-radius: 8px; background: #374151; font: inherit; }
+      button { cursor: pointer; background: #2563eb; }
+      button.stop { background: #4b5563; }
+      button:disabled { opacity: 0.55; cursor: default; }
+      label { color: #cbd5e1; font-size: 0.92rem; }
+      .header-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+      a.player-link { display: inline-block; padding: 9px 14px; border-radius: 8px; background: #1d4ed8; color: #fff; text-decoration: none; font-weight: 600; font-size: 0.92rem; }
+      a.player-link:hover { background: #1e40af; }
+      #state { color: #93c5fd; font-weight: 600; text-transform: capitalize; }
+      #error { color: #fca5a5; }
+      #captions { display: grid; gap: 10px; }
+      article { padding: 12px 14px; border-radius: 8px; background: #1f2937; border-left: 3px solid transparent; }
+      article.partial { border-left-color: #60a5fa; background: #172554; }
+      article small { display: block; margin-bottom: 5px; color: #9ca3af; }
+      article strong { font-size: 1.1rem; line-height: 1.4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="header-row">
+        <h1>CineCaption</h1>
+        <a class="player-link" href="/player/">Open Movie Player</a>
+      </div>
+      <p>Real-time movie subtitles from your PC audio (Russian, Dutch, Italian, German, Spanish &amp; more).</p>
+      <div class="controls">
+        <button id="start">Start capture</button>
+        <button id="stop" class="stop">Stop</button>
+        <label for="source-language">Movie audio</label>
+        <select id="source-language">
+          {% for code, name in source_languages.items %}
+            <option value="{{ code }}">{{ name }}</option>
+          {% endfor %}
+        </select>
+        <label for="language">Subtitles</label>
+        <select id="language">
+          {% for code, name in languages.items %}
+            <option value="{{ code }}">{{ name }}</option>
+          {% endfor %}
+        </select>
+        <span id="state">Stopped</span>
+      </div>
+      <p id="error" role="alert"></p>
+      <section id="captions" aria-live="polite"></section>
+    </main>
+    <script>
+      const startBtn = document.querySelector("#start");
+      const stopBtn = document.querySelector("#stop");
+      const stateLabel = document.querySelector("#state");
+      const errorLabel = document.querySelector("#error");
+      const captionsList = document.querySelector("#captions");
+      const sourceSelect = document.querySelector("#source-language");
+      const languageSelect = document.querySelector("#language");
+      const csrfToken = document.cookie.match(/csrftoken=([^;]+)/)?.[1];
+
+      async function post(url, body) {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken ?? "" },
+          body: body ? JSON.stringify(body) : "{}"
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Request failed.");
+        return result;
+      }
+
+      function renderStatus(result) {
+        const active = ["starting", "loading", "listening", "reconnecting"].includes(result.state);
+        startBtn.disabled = active;
+        stopBtn.disabled = !active;
+        const engineTag = result.active_engine === "local" ? "Local" : "AWS";
+        stateLabel.textContent = result.state === "loading"
+          ? "loading model…"
+          : active
+            ? `${result.state} (${engineTag})`
+            : result.state;
+        errorLabel.textContent = result.error || "";
+        languageSelect.value = result.target_language;
+        if (result.source_language) {
+          sourceSelect.value = result.source_language;
+        }
+        captionsList.replaceChildren(...result.captions.map((caption) => {
+          const article = document.createElement("article");
+          if (caption.is_partial) article.className = "partial";
+          const source = document.createElement("small");
+          const badge = caption.is_partial ? " · LIVE" : "";
+          source.textContent = caption.source
+            ? `${caption.source_language}${badge}: ${caption.source}`
+            : `${caption.source_language}${badge}`;
+          const translated = document.createElement("strong");
+          translated.textContent = caption.translated;
+          article.append(source, translated);
+          return article;
+        }));
+      }
+
+      async function refresh() {
+        try {
+          const response = await fetch("/api/status/");
+          const result = await response.json();
+          renderStatus(result);
+        } catch (error) {
+          errorLabel.textContent = error.message;
+        }
+      }
+
+      startBtn.addEventListener("click", async () => {
+        try { renderStatus(await post("/api/start/")); }
+        catch (error) { errorLabel.textContent = error.message; }
+      });
+      stopBtn.addEventListener("click", async () => {
+        try { renderStatus(await post("/api/stop/")); }
+        catch (error) { errorLabel.textContent = error.message; }
+      });
+      sourceSelect.addEventListener("change", async () => {
+        try { renderStatus(await post("/api/source-language/", { source_language: sourceSelect.value })); }
+        catch (error) { errorLabel.textContent = error.message; }
+      });
+      languageSelect.addEventListener("change", async () => {
+        try { renderStatus(await post("/api/language/", { language: languageSelect.value })); }
+        catch (error) { errorLabel.textContent = error.message; }
+      });
+
+      let fallbackTimer = null;
+      function connectStream() {
+        if (typeof EventSource === "undefined") {
+          refresh();
+          fallbackTimer = setInterval(refresh, 1000);
+          return;
+        }
+        const events = new EventSource("/api/stream/");
+        events.onmessage = (event) => {
+          try {
+            renderStatus(JSON.parse(event.data));
+          } catch (error) {
+            errorLabel.textContent = error.message;
+          }
+        };
+        events.onerror = () => {
+          if (!fallbackTimer) {
+            fallbackTimer = setInterval(refresh, 1500);
+          }
+        };
+        events.onopen = () => {
+          if (fallbackTimer) {
+            clearInterval(fallbackTimer);
+            fallbackTimer = null;
+          }
+        };
+      }
+
+      connectStream();
+    </script>
+  </body>
+</html>

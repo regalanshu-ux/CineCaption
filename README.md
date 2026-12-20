@@ -1,0 +1,44 @@
+# CineCaption
+
+CineCaption listens to your Windows PC's default speaker output and displays real-time translated subtitles in an always-on-top desktop overlay, a web dashboard, or the built-in **CineCaption Movie Player** (`http://127.0.0.1:8765/player/`).
+
+Automatic language detection supports **Russian, Dutch, Italian, German, and Spanish** (or you can lock a specific movie audio language for faster recognition and higher accuracy), and captions default to **English**.
+
+### Two Speech Engines (Automatic)
+- **Local Offline Engine (Default when no AWS keys are set)**: Uses `faster-whisper` (`base` model cached in `models/`, or set `CINECAPTION_LOCAL_MODEL=small` for higher accuracy) completely free on your laptop CPU/GPU — no AWS account or API keys needed. First start downloads the ~140 MB model once.
+- **AWS Cloud Engine (Optional)**: Automatically used if AWS credentials (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` or `~/.aws/credentials`) are configured, using Amazon Transcribe Streaming and Amazon Translate.
+
+## Requirements
+
+- Windows 10/11
+- Python 3.12 or newer
+- Internet access for the first-time local Whisper model download (or for AWS streaming if using AWS keys)
+
+## Run
+
+Configure AWS credentials in environment variables (or `~/.aws/credentials`), install dependencies, and start the overlay:
+
+```powershell
+$env:AWS_ACCESS_KEY_ID = "<your-access-key-id>"
+$env:AWS_SECRET_ACCESS_KEY = "<your-secret-access-key>"
+$env:AWS_REGION = "us-east-1"
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python manage.py run_overlay
+```
+
+For temporary credentials, also set `$env:AWS_SESSION_TOKEN`. `AWS_REGION` defaults to `us-east-1`.
+
+If launching from the desktop shortcut (`CineCaption.pyw`), set AWS credentials in Windows User Environment Variables, `~/.aws/credentials`, or a local `.env` file in the project root (ignored by git).
+
+The overlay launches bottom-center above other windows. Click **Start** when your movie begins in any external player, or click **Open Movie** to launch the built-in **CineCaption Movie Player** (`http://127.0.0.1:8765/player/`) where you can open or drag-and-drop a video file directly and watch with translated subtitles pinned beneath the video when windowed and overlaid on the lower-center of the video (VLC-style) in fullscreen. Clicking **Download .SRT** analyzes the full video track, detects the spoken language, aligns cues to actual vocal spans and pauses, downloads a complete translated `.srt` subtitle file, and automatically syncs those subtitles to playback (stopping live translation). You can also click **Load .SRT** to sync an existing `.srt` file directly, and control playback with **-10s**, **Play/Pause**, **+10s**, **Stereo** mode (`Stereo`, `Mono`, `Left`, `Right`, `Reverse Stereo`), or keyboard shortcuts (`Space`/`K`, `←`/`J`, `→`/`L`, `↑`/`↓`, `M`, `S`, `F`, `0`–`9`). Optionally pick the movie's **Audio** language (or leave **Auto-detect (RU/NL/IT/DE/ES)**), resize or drag the overlay anywhere on screen, toggle **Orig** to inspect original-language dialogue, or adjust font size with **A-** / **A+**. Closing the overlay stops audio capture and the local Django server.
+
+To use the browser dashboard or built-in movie player directly, run `python manage.py runserver 127.0.0.1:8765` and open <http://127.0.0.1:8765/> or <http://127.0.0.1:8765/player/>. The server is bound to localhost; do not expose it to your network.
+
+## Notes
+
+- English is the default subtitle language; Russian, Dutch, Italian, German, Spanish, and French are also selectable.
+- Selecting the exact movie audio language instead of **Auto-detect** eliminates initial language-identification delay and improves accuracy for short lines.
+- The default audio output device is captured using Windows audio loopback (WASAPI). Make sure the movie is playing through that device.
+- Audio is sent to the configured AWS region. Recognition and translation quality vary with dialogue clarity, background music, and overlapping speakers.

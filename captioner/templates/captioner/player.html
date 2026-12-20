@@ -1,0 +1,1021 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CineCaption Player</title>
+    <style>
+      :root { color-scheme: dark; font-family: "Segoe UI", system-ui, sans-serif; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; background: #090d16; color: #e5e7eb; display: flex; flex-direction: column; }
+      header.topbar {
+        display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+        padding: 12px 20px; background: #111827; border-bottom: 1px solid #1f2937;
+      }
+      .brand-group { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+      .brand { font-weight: 700; font-size: 1.1rem; color: #93c5fd; text-decoration: none; }
+      .nav-link { color: #9ca3af; font-size: 0.9rem; text-decoration: none; padding: 6px 10px; border-radius: 6px; background: #1f2937; }
+      .nav-link:hover { color: #fff; background: #374151; }
+      .movie-name { color: #cbd5e1; font-size: 0.9rem; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      button, select, .btn-file {
+        padding: 8px 12px; color: #fff; border: 0; border-radius: 8px;
+        background: #374151; font: inherit; font-size: 0.9rem; cursor: pointer;
+      }
+      button.primary, .btn-file { background: #2563eb; font-weight: 600; }
+      button.primary:hover, .btn-file:hover { background: #1d4ed8; }
+      button.secondary:hover, select:hover { background: #4b5563; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      label.inline-label { display: inline-flex; align-items: center; gap: 6px; color: #cbd5e1; font-size: 0.88rem; }
+      .status-pill {
+        padding: 5px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+        background: #1f2937; color: #93c5fd; text-transform: capitalize;
+      }
+      .status-pill.listening { background: #14532d; color: #bbf7d0; }
+      .status-pill.synced { background: #1e3a8a; color: #bfdbfe; }
+      .status-pill.error { background: #7f1d1d; color: #fecaca; }
+      main.workspace { width: min(1160px, 100%); margin: 0 auto; padding: 16px 20px 28px; display: flex; flex-direction: column; gap: 14px; flex: 1; }
+      #error { margin: 0; color: #fca5a5; font-size: 0.92rem; min-height: 1.2em; }
+      #theater {
+        display: flex; flex-direction: column; background: #000;
+        border: 1px solid #1e293b; border-radius: 14px; overflow: hidden;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      }
+      #theater.drag-over { border-color: #60a5fa; box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.35); }
+      .video-wrap {
+        position: relative; flex: 1 1 auto; min-height: 360px; max-height: 66vh;
+        display: flex; align-items: center; justify-content: center; background: #000;
+      }
+      #movie-video { width: 100%; height: 100%; max-height: 66vh; background: #000; display: block; }
+      #empty-dropzone {
+        position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 12px; padding: 24px; text-align: center; background: radial-gradient(circle at center, #111827 0%, #060911 100%);
+      }
+      #empty-dropzone.hidden { display: none; }
+      #empty-dropzone h2 { margin: 0; font-size: 1.35rem; color: #f3f4f6; }
+      #empty-dropzone p { margin: 0; color: #9ca3af; max-width: 480px; line-height: 1.45; }
+      #subtitle-dock {
+        flex: 0 0 auto; min-height: 92px; padding: 14px 24px;
+        background: #070b14; border-top: 1px solid #1f2937;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        text-align: center; gap: 6px;
+      }
+      #orig-line { font-size: 0.95rem; color: #94a3b8; display: none; max-width: 960px; }
+      #orig-line.visible { display: block; }
+      #sub-line { font-size: 1.5rem; font-weight: 700; line-height: 1.35; color: #f8fafc; max-width: 960px; }
+      #sub-line.partial { color: #dbeafe; }
+      #sub-line.idle { color: #64748b; font-weight: 500; font-size: 1.05rem; }
+      #theater:fullscreen { position: relative; width: 100vw; height: 100vh; border-radius: 0; border: 0; }
+      #theater:fullscreen .video-wrap { max-height: none; min-height: 0; width: 100%; height: 100%; }
+      #theater:fullscreen #movie-video { max-height: 100%; width: 100%; height: 100%; object-fit: contain; }
+      #theater:fullscreen #subtitle-dock {
+        position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%);
+        width: min(92vw, 1080px); min-height: 0; padding: 6px 18px;
+        background: transparent; border: 0; pointer-events: none; z-index: 20;
+      }
+      #theater:fullscreen #orig-line {
+        color: #e2e8f0;
+        text-shadow: 0 2px 5px rgba(0, 0, 0, 0.95), -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+      }
+      #theater:fullscreen #sub-line {
+        color: #ffffff;
+        text-shadow:
+          0 2px 6px rgba(0, 0, 0, 0.98),
+          -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000,
+          0 -2px 0 #000, 0 2px 0 #000, -2px 0 0 #000, 2px 0 0 #000;
+      }
+      #theater:fullscreen #sub-line.idle { display: none; }
+      #movie-video::cue {
+        background: rgba(0, 0, 0, 0.45); color: #ffffff; font-family: "Segoe UI", sans-serif;
+        font-weight: 700; text-shadow: 0 2px 4px #000;
+      }
+      .sub-toolbar {
+        display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+        padding: 10px 14px; background: #111827; border: 1px solid #1f2937; border-radius: 10px;
+      }
+      .sub-toolbar-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .kbd-hints { color: #94a3b8; font-size: 0.82rem; }
+      #srt-status-bar {
+        display: none; flex-direction: column; gap: 6px; padding: 10px 14px;
+        background: #0f172a; border: 1px solid #1e3a8a; border-radius: 10px; font-size: 0.9rem;
+      }
+      #srt-status-bar.visible { display: flex; }
+      .progress-track { width: 100%; height: 8px; border-radius: 999px; background: #1e293b; overflow: hidden; }
+      #srt-progress-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #2563eb, #38bdf8); transition: width 0.25s ease; }
+      details.transcript-box {
+        background: #111827; border: 1px solid #1f2937; border-radius: 10px; padding: 10px 14px;
+      }
+      details.transcript-box summary { cursor: pointer; font-weight: 600; color: #cbd5e1; }
+      #transcript-log {
+        margin-top: 10px; max-height: 220px; overflow-y: auto; display: grid; gap: 8px;
+      }
+      .log-item { padding: 8px 10px; border-radius: 8px; background: #1f2937; font-size: 0.92rem; }
+      .log-item small { display: block; color: #9ca3af; margin-bottom: 2px; }
+      input[type="file"] { position: fixed; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand-group">
+        <a class="brand" href="/player/">CineCaption Player</a>
+        <a class="nav-link" href="/">Dashboard</a>
+        <label class="btn-file" for="movie-file-input">Open Movie</label>
+        <input id="movie-file-input" type="file" accept="video/*,.mkv,.avi,.mov,.mp4,.webm,.m4v">
+        <span id="movie-name" class="movie-name">No movie selected</span>
+      </div>
+      <div class="controls">
+        <label class="inline-label" for="source-language">
+          Audio
+          <select id="source-language">
+            {% for code, name in source_languages.items %}
+              <option value="{{ code }}">{{ name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="inline-label" for="language">
+          Subtitles
+          <select id="language">
+            {% for code, name in languages.items %}
+              <option value="{{ code }}">{{ name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="inline-label">
+          <input id="auto-caption" type="checkbox" checked>
+          Auto-caption on Play
+        </label>
+        <button id="start" class="primary">Start</button>
+        <button id="stop" class="secondary">Stop</button>
+        <span id="state" class="status-pill">Stopped</span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <p id="error" role="alert"></p>
+
+      <section id="theater" aria-label="Movie player and live subtitles">
+        <div class="video-wrap">
+          <video id="movie-video" controls playsinline></video>
+          <div id="empty-dropzone">
+            <h2>Open a movie to watch with live English subtitles</h2>
+            <p>Drop a video file here (Russian, Dutch, Italian, German, or Spanish audio) or click below. Translated subtitles appear directly beneath the video — even in fullscreen.</p>
+            <label class="btn-file" for="movie-file-input">Choose Movie File</label>
+          </div>
+        </div>
+        <div id="subtitle-dock" aria-live="polite">
+          <div id="orig-line"></div>
+          <div id="sub-line" class="idle">Translated subtitles will appear here beneath the video.</div>
+        </div>
+      </section>
+
+      <div class="sub-toolbar">
+        <div class="sub-toolbar-group">
+          <button id="seek-back-btn" class="secondary" type="button" title="Rewind 10 seconds (Left / J)" disabled>-10s</button>
+          <button id="play-pause-btn" class="primary" type="button" title="Play / Pause (Space / K)" disabled>Play</button>
+          <button id="seek-fwd-btn" class="secondary" type="button" title="Forward 10 seconds (Right / L)" disabled>+10s</button>
+          <button id="font-down" class="secondary" type="button">A-</button>
+          <button id="font-up" class="secondary" type="button">A+</button>
+          <button id="sync-earlier" class="secondary" type="button" title="Show synced SRT subtitles 0.5s earlier">Sync -0.5s</button>
+          <span id="sync-offset-label" class="kbd-hints">0.0s</span>
+          <button id="sync-later" class="secondary" type="button" title="Show synced SRT subtitles 0.5s later">Sync +0.5s</button>
+          <label class="inline-label" for="stereo-mode">
+            Stereo
+            <select id="stereo-mode" title="Audio channel mode (S)">
+              <option value="stereo">Stereo</option>
+              <option value="mono">Mono</option>
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+              <option value="reverse">Reverse Stereo</option>
+            </select>
+          </label>
+          <button id="toggle-orig" class="secondary" type="button">Show Original</button>
+          <button id="fullscreen-btn" class="secondary" type="button">Fullscreen (F)</button>
+        </div>
+        <div class="sub-toolbar-group">
+          <button id="load-srt-btn" class="secondary" type="button">Load .SRT</button>
+          <input id="srt-file-input" type="file" accept=".srt,.vtt,text/plain">
+          <button id="download-srt" class="primary" type="button" disabled>Download .SRT</button>
+          <button id="clear-log" class="secondary" type="button">Clear Log</button>
+        </div>
+      </div>
+
+      <div class="kbd-hints">Shortcuts: Space / K (Play/Pause) · ← / J (-10s) · → / L (+10s) · ↑ / ↓ (Volume) · M (Mute) · S (Stereo Mode) · F (Fullscreen) · 0–9 (Jump %)</div>
+
+      <div id="srt-status-bar" aria-live="polite">
+        <span id="srt-status-text">Preparing full-video subtitle analysis…</span>
+        <div class="progress-track"><div id="srt-progress-fill"></div></div>
+      </div>
+
+      <details class="transcript-box">
+        <summary>Live Subtitle Log (<span id="log-count">0</span> lines)</summary>
+        <div id="transcript-log"></div>
+      </details>
+    </main>
+
+    <script>
+      const fileInput = document.querySelector("#movie-file-input");
+      const movieNameEl = document.querySelector("#movie-name");
+      const video = document.querySelector("#movie-video");
+      const emptyDropzone = document.querySelector("#empty-dropzone");
+      const theater = document.querySelector("#theater");
+      const origLine = document.querySelector("#orig-line");
+      const subLine = document.querySelector("#sub-line");
+      const startBtn = document.querySelector("#start");
+      const stopBtn = document.querySelector("#stop");
+      const stateBadge = document.querySelector("#state");
+      const errorLabel = document.querySelector("#error");
+      const sourceSelect = document.querySelector("#source-language");
+      const languageSelect = document.querySelector("#language");
+      const autoCaptionCheckbox = document.querySelector("#auto-caption");
+      const toggleOrigBtn = document.querySelector("#toggle-orig");
+      const fullscreenBtn = document.querySelector("#fullscreen-btn");
+      const seekBackBtn = document.querySelector("#seek-back-btn");
+      const playPauseBtn = document.querySelector("#play-pause-btn");
+      const seekFwdBtn = document.querySelector("#seek-fwd-btn");
+      const syncEarlierBtn = document.querySelector("#sync-earlier");
+      const syncLaterBtn = document.querySelector("#sync-later");
+      const syncOffsetLabel = document.querySelector("#sync-offset-label");
+      const stereoModeSelect = document.querySelector("#stereo-mode");
+      const loadSrtBtn = document.querySelector("#load-srt-btn");
+      const srtFileInput = document.querySelector("#srt-file-input");
+      const downloadSrtBtn = document.querySelector("#download-srt");
+      const srtStatusBar = document.querySelector("#srt-status-bar");
+      const srtStatusText = document.querySelector("#srt-status-text");
+      const srtProgressFill = document.querySelector("#srt-progress-fill");
+      const clearLogBtn = document.querySelector("#clear-log");
+      const transcriptLog = document.querySelector("#transcript-log");
+      const logCountEl = document.querySelector("#log-count");
+      const csrfToken = document.cookie.match(/csrftoken=([^;]+)/)?.[1] ?? "";
+
+      let currentObjectUrl = null;
+      let currentMovieFile = null;
+      let currentMovieTitle = "cinecaption";
+      let currentState = "stopped";
+      let showOriginal = false;
+      let fontSizePx = 24;
+      let lastCaptions = [];
+      let srtJobRunning = false;
+      let cachedSrtJob = null;
+      let syncedSrtCues = [];
+      let syncedSrtLabel = "";
+      let syncedOffsetSec = 0.0;
+      let lastSyncedText = null;
+      let audioCtx = null;
+      let audioMatrix = null;
+      let nativeTrack = null;
+      const recordedIds = new Set();
+      const srtCues = [];
+
+      function formatSrtTime(seconds) {
+        const clamped = Math.max(0, seconds);
+        const totalMs = Math.round(clamped * 1000);
+        const ms = totalMs % 1000;
+        const totalSec = Math.floor(totalMs / 1000);
+        const sec = totalSec % 60;
+        const totalMin = Math.floor(totalSec / 60);
+        const min = totalMin % 60;
+        const hrs = Math.floor(totalMin / 60);
+        const pad2 = (n) => String(n).padStart(2, "0");
+        const pad3 = (n) => String(n).padStart(3, "0");
+        return `${pad2(hrs)}:${pad2(min)}:${pad2(sec)},${pad3(ms)}`;
+      }
+
+      function formatShortTime(seconds) {
+        const totalSec = Math.max(0, Math.floor(seconds));
+        const hrs = Math.floor(totalSec / 3600);
+        const min = Math.floor((totalSec % 3600) / 60);
+        const sec = totalSec % 60;
+        const pad2 = (n) => String(n).padStart(2, "0");
+        return hrs > 0 ? `${pad2(hrs)}:${pad2(min)}:${pad2(sec)}` : `${pad2(min)}:${pad2(sec)}`;
+      }
+
+      async function post(url, body) {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          body: body ? JSON.stringify(body) : "{}"
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Request failed.");
+        return result;
+      }
+
+      function parseSrtTimestamp(raw) {
+        const cleaned = raw.trim().replace(",", ".");
+        const parts = cleaned.split(":");
+        if (parts.length === 3) {
+          const hrs = Number(parts[0]);
+          const min = Number(parts[1]);
+          const sec = Number(parts[2]);
+          if (Number.isFinite(hrs) && Number.isFinite(min) && Number.isFinite(sec)) {
+            return hrs * 3600 + min * 60 + sec;
+          }
+        } else if (parts.length === 2) {
+          const min = Number(parts[0]);
+          const sec = Number(parts[1]);
+          if (Number.isFinite(min) && Number.isFinite(sec)) {
+            return min * 60 + sec;
+          }
+        }
+        return null;
+      }
+
+      function parseSrtText(content) {
+        const normalized = content
+          .replace(/^\uFEFF/, "")
+          .replace(/\r\n/g, "\n")
+          .replace(/\r/g, "\n");
+        const blocks = normalized.split(/\n\s*\n/);
+        const cues = [];
+        for (const block of blocks) {
+          const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
+          if (lines.length === 0) continue;
+          const timeIdx = lines.findIndex((l) => l.includes("-->"));
+          if (timeIdx === -1) continue;
+          const arrowParts = lines[timeIdx].split("-->");
+          if (arrowParts.length < 2) continue;
+          const start = parseSrtTimestamp(arrowParts[0]);
+          const end = parseSrtTimestamp(arrowParts[1].trim().split(/\s+/)[0]);
+          const rawText = lines.slice(timeIdx + 1).join(" ").replace(/<[^>]+>/g, "").trim();
+          if (start !== null && end !== null && rawText) {
+            cues.push({ start, end: Math.max(start + 0.1, end), text: rawText });
+          }
+        }
+        cues.sort((a, b) => a.start - b.start);
+        return cues;
+      }
+
+      function findCueAtTime(cues, timeSec) {
+        let low = 0;
+        let high = cues.length - 1;
+        while (low <= high) {
+          const mid = (low + high) >> 1;
+          const cue = cues[mid];
+          if (timeSec < cue.start) {
+            high = mid - 1;
+          } else if (timeSec > cue.end) {
+            low = mid + 1;
+          } else {
+            return cue;
+          }
+        }
+        return null;
+      }
+
+      function syncSubtitleToVideoTime() {
+        if (syncedSrtCues.length === 0) return;
+        const lookupTime = Math.max(0, (video.currentTime || 0) - syncedOffsetSec);
+        const activeCue = findCueAtTime(syncedSrtCues, lookupTime);
+        const nextText = activeCue ? activeCue.text : "";
+        if (nextText === lastSyncedText) return;
+        lastSyncedText = nextText;
+        origLine.classList.remove("visible");
+        origLine.textContent = "";
+        subLine.className = "";
+        subLine.style.fontSize = `${fontSizePx}px`;
+        subLine.textContent = nextText;
+      }
+
+      function updateStatusBadge() {
+        if (syncedSrtCues.length > 0) {
+          stateBadge.textContent = syncedSrtLabel || `Synced SRT (${syncedSrtCues.length} cues)`;
+          stateBadge.className = "status-pill synced";
+          return;
+        }
+        const active = ["starting", "loading", "listening", "reconnecting"].includes(currentState);
+        const engineTag = currentActiveEngine === "local" ? "Local" : "AWS";
+        stateBadge.textContent = currentState === "loading"
+          ? "Loading model…"
+          : active
+            ? `${currentState} (${engineTag})`
+            : currentState;
+        stateBadge.className = `status-pill ${currentState === "listening" ? "listening" : currentState === "error" ? "error" : ""}`;
+      }
+
+      function ensureNativeTrack() {
+        if (!nativeTrack && typeof video.addTextTrack === "function") {
+          nativeTrack = video.addTextTrack("subtitles", "CineCaption", "en");
+          nativeTrack.mode = document.fullscreenElement === video ? "showing" : "hidden";
+        }
+        return nativeTrack;
+      }
+
+      function clearNativeTrackCues() {
+        const track = ensureNativeTrack();
+        if (!track || !track.cues) return;
+        while (track.cues.length > 0) {
+          track.removeCue(track.cues[0]);
+        }
+      }
+
+      function rebuildNativeTrackFromSynced() {
+        const track = ensureNativeTrack();
+        if (!track || typeof VTTCue === "undefined") return;
+        clearNativeTrackCues();
+        for (const cue of syncedSrtCues) {
+          const start = Math.max(0, cue.start + syncedOffsetSec);
+          const end = Math.max(start + 0.25, cue.end + syncedOffsetSec);
+          track.addCue(new VTTCue(start, end, cue.text));
+        }
+      }
+
+      function updateNativeTrackLive(text) {
+        if (document.fullscreenElement !== video) return;
+        const track = ensureNativeTrack();
+        if (!track || typeof VTTCue === "undefined") return;
+        clearNativeTrackCues();
+        if (text) {
+          const now = Math.max(0, video.currentTime || 0);
+          track.addCue(new VTTCue(now, now + 5.0, text));
+        }
+      }
+
+      async function activateSyncedSrt(cues, label) {
+        syncedSrtCues = [...cues].sort((a, b) => a.start - b.start);
+        syncedSrtLabel = label || `Synced SRT (${syncedSrtCues.length} cues)`;
+        lastSyncedText = null;
+        if (["starting", "loading", "listening", "reconnecting"].includes(currentState)) {
+          try { await post("/api/stop/"); }
+          catch { /* ignore stop errors */ }
+        }
+        rebuildNativeTrackFromSynced();
+        updateStatusBadge();
+        syncSubtitleToVideoTime();
+      }
+
+      function updateTransportButtons() {
+        const hasVideo = Boolean(video.src);
+        seekBackBtn.disabled = !hasVideo;
+        playPauseBtn.disabled = !hasVideo;
+        seekFwdBtn.disabled = !hasVideo;
+        playPauseBtn.textContent = video.paused ? "Play" : "Pause";
+      }
+
+      const STEREO_MATRIX_WEIGHTS = {
+        stereo: [1, 0, 0, 1],
+        mono: [0.5, 0.5, 0.5, 0.5],
+        left: [1, 0, 1, 0],
+        right: [0, 1, 0, 1],
+        reverse: [0, 1, 1, 0]
+      };
+
+      function ensureAudioRouting() {
+        if (audioMatrix) return true;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return false;
+        audioCtx = new AudioCtx();
+        const source = audioCtx.createMediaElementSource(video);
+        const inputGain = audioCtx.createGain();
+        inputGain.channelCount = 2;
+        inputGain.channelCountMode = "explicit";
+        inputGain.channelInterpretation = "speakers";
+
+        const splitter = audioCtx.createChannelSplitter(2);
+        const merger = audioCtx.createChannelMerger(2);
+        const ll = audioCtx.createGain();
+        const rl = audioCtx.createGain();
+        const lr = audioCtx.createGain();
+        const rr = audioCtx.createGain();
+
+        source.connect(inputGain);
+        inputGain.connect(splitter);
+        splitter.connect(ll, 0);
+        splitter.connect(rl, 1);
+        splitter.connect(lr, 0);
+        splitter.connect(rr, 1);
+        ll.connect(merger, 0, 0);
+        rl.connect(merger, 0, 0);
+        lr.connect(merger, 0, 1);
+        rr.connect(merger, 0, 1);
+        merger.connect(audioCtx.destination);
+
+        audioMatrix = { ll, rl, lr, rr };
+        return true;
+      }
+
+      function applyStereoMode(mode) {
+        const weights = STEREO_MATRIX_WEIGHTS[mode] || STEREO_MATRIX_WEIGHTS.stereo;
+        if (mode === "stereo" && !audioMatrix) {
+          return;
+        }
+        if (!ensureAudioRouting()) {
+          errorLabel.textContent = "Stereo channel routing is not supported in this browser.";
+          return;
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        const [llVal, rlVal, lrVal, rrVal] = weights;
+        audioMatrix.ll.gain.value = llVal;
+        audioMatrix.rl.gain.value = rlVal;
+        audioMatrix.lr.gain.value = lrVal;
+        audioMatrix.rr.gain.value = rrVal;
+      }
+
+      function togglePlayPause() {
+        if (!video.src) return;
+        if (video.paused) {
+          video.play().catch(() => {});
+        } else {
+          video.pause();
+        }
+      }
+
+      function seekBy(deltaSeconds) {
+        if (!video.src) return;
+        const maxTime = Number.isFinite(video.duration) ? video.duration : Infinity;
+        video.currentTime = Math.max(0, Math.min(maxTime, (video.currentTime || 0) + deltaSeconds));
+        syncSubtitleToVideoTime();
+      }
+
+      function loadMovieFile(file) {
+        if (!file) return;
+        const replacingMovie = Boolean(currentMovieFile);
+        if (currentObjectUrl) {
+          URL.revokeObjectURL(currentObjectUrl);
+        }
+        currentMovieFile = file;
+        cachedSrtJob = null;
+        if (replacingMovie) {
+          syncedSrtCues = [];
+          syncedSrtLabel = "";
+          syncedOffsetSec = 0.0;
+          syncOffsetLabel.textContent = "0.0s";
+          lastSyncedText = null;
+          clearNativeTrackCues();
+          srtStatusBar.classList.remove("visible");
+        }
+        currentObjectUrl = URL.createObjectURL(file);
+        currentMovieTitle = file.name.replace(/\.[^.]+$/, "") || "cinecaption";
+        movieNameEl.textContent = file.name;
+        errorLabel.textContent = "";
+        downloadSrtBtn.disabled = srtJobRunning;
+        video.src = currentObjectUrl;
+        emptyDropzone.classList.add("hidden");
+        updateTransportButtons();
+        updateStatusBadge();
+        syncSubtitleToVideoTime();
+        video.play().catch(() => {});
+      }
+
+      async function loadSrtFile(file) {
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const cues = parseSrtText(text);
+          if (cues.length === 0) {
+            throw new Error("No valid subtitle cues were found in that .srt file.");
+          }
+          errorLabel.textContent = "";
+          populateFullVideoLog(cues, file.name);
+          await activateSyncedSrt(cues, `Synced SRT (${cues.length} cues)`);
+          srtStatusBar.classList.add("visible");
+          srtProgressFill.style.width = "100%";
+          srtStatusText.textContent = `Loaded ${file.name} (${cues.length} cues) — live translation paused.`;
+        } catch (error) {
+          errorLabel.textContent = error.message;
+        }
+      }
+
+      function recordFinalCaptions(captions) {
+        for (const caption of captions) {
+          if (caption.is_partial) continue;
+          const key = caption.id || `${caption.source}|${caption.translated}`;
+          if (recordedIds.has(key)) continue;
+          recordedIds.add(key);
+
+          const endSec = Number.isFinite(video.currentTime) ? video.currentTime : 0;
+          const prevEnd = srtCues.length ? srtCues[srtCues.length - 1].end : 0;
+          const wordCount = (caption.translated || "").split(/\s+/).filter(Boolean).length;
+          const estimatedDur = Math.max(1.8, Math.min(6.0, wordCount * 0.35));
+          const startSec = Math.max(prevEnd, endSec - estimatedDur);
+          const safeEnd = Math.max(startSec + 1.0, endSec);
+
+          srtCues.push({
+            index: srtCues.length + 1,
+            start: startSec,
+            end: safeEnd,
+            sourceLanguage: caption.source_language,
+            source: caption.source,
+            translated: caption.translated
+          });
+
+          const item = document.createElement("div");
+          item.className = "log-item";
+          const meta = document.createElement("small");
+          meta.textContent = caption.source
+            ? `[${formatShortTime(startSec)}] ${caption.source_language}: ${caption.source}`
+            : `[${formatShortTime(startSec)}] ${caption.source_language}`;
+          const text = document.createElement("div");
+          text.textContent = caption.translated;
+          item.append(meta, text);
+          transcriptLog.prepend(item);
+        }
+        logCountEl.textContent = String(srtCues.length);
+      }
+
+      let currentActiveEngine = "local";
+
+      function renderSubtitles(captions) {
+        lastCaptions = captions;
+        if (syncedSrtCues.length > 0) return;
+        if (!captions || captions.length === 0) {
+          origLine.classList.remove("visible");
+          origLine.textContent = "";
+          subLine.className = "idle";
+          subLine.textContent = "Translated subtitles will appear here beneath the video.";
+          return;
+        }
+        const latest = captions[captions.length - 1];
+        subLine.textContent = latest.translated;
+        subLine.className = latest.is_partial ? "partial" : "";
+        subLine.style.fontSize = `${fontSizePx}px`;
+        updateNativeTrackLive(latest.translated);
+
+        if (showOriginal && latest.source) {
+          origLine.textContent = `[${latest.source_language}] ${latest.source}`;
+          origLine.classList.add("visible");
+        } else {
+          origLine.textContent = "";
+          origLine.classList.remove("visible");
+        }
+      }
+
+      function renderStatus(result) {
+        currentState = result.state;
+        currentActiveEngine = result.active_engine || "local";
+        const active = ["starting", "loading", "listening", "reconnecting"].includes(currentState);
+        startBtn.disabled = active;
+        stopBtn.disabled = !active;
+        updateStatusBadge();
+        if (result.error) {
+          errorLabel.textContent = result.error;
+        } else if (currentState !== "error") {
+          errorLabel.textContent = "";
+        }
+        languageSelect.value = result.target_language;
+        if (result.source_language) {
+          sourceSelect.value = result.source_language;
+        }
+        const captions = result.captions || [];
+        renderSubtitles(captions);
+        if (syncedSrtCues.length === 0) {
+          recordFinalCaptions(captions);
+        }
+      }
+
+      fileInput.addEventListener("change", (event) => {
+        loadMovieFile(event.target.files?.[0]);
+      });
+
+      theater.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        theater.classList.add("drag-over");
+      });
+      theater.addEventListener("dragleave", () => {
+        theater.classList.remove("drag-over");
+      });
+      theater.addEventListener("drop", (event) => {
+        event.preventDefault();
+        theater.classList.remove("drag-over");
+        const files = Array.from(event.dataTransfer?.files || []);
+        for (const dropped of files) {
+          if (/\.(srt|vtt)$/i.test(dropped.name)) {
+            loadSrtFile(dropped);
+          } else {
+            loadMovieFile(dropped);
+          }
+        }
+      });
+
+      video.addEventListener("play", async () => {
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        updateTransportButtons();
+        if (syncedSrtCues.length > 0) return;
+        if (!autoCaptionCheckbox.checked) return;
+        if (currentState === "stopped" || currentState === "error") {
+          try { renderStatus(await post("/api/start/")); }
+          catch (error) { errorLabel.textContent = error.message; }
+        }
+      });
+
+      video.addEventListener("pause", updateTransportButtons);
+      video.addEventListener("loadedmetadata", updateTransportButtons);
+      video.addEventListener("timeupdate", syncSubtitleToVideoTime);
+      video.addEventListener("seeked", syncSubtitleToVideoTime);
+
+      video.addEventListener("error", () => {
+        errorLabel.textContent =
+          "This browser cannot decode this movie's video/audio codec (common with AC-3/DTS MKV or AVI files). Open the movie in VLC and use the CineCaption desktop overlay for live subtitles.";
+      });
+
+      startBtn.addEventListener("click", async () => {
+        syncedSrtCues = [];
+        syncedSrtLabel = "";
+        syncedOffsetSec = 0.0;
+        syncOffsetLabel.textContent = "0.0s";
+        lastSyncedText = null;
+        clearNativeTrackCues();
+        updateStatusBadge();
+        try { renderStatus(await post("/api/start/")); }
+        catch (error) { errorLabel.textContent = error.message; }
+      });
+      stopBtn.addEventListener("click", async () => {
+        try { renderStatus(await post("/api/stop/")); }
+        catch (error) { errorLabel.textContent = error.message; }
+      });
+      sourceSelect.addEventListener("change", async () => {
+        try { renderStatus(await post("/api/source-language/", { source_language: sourceSelect.value })); }
+        catch (error) { errorLabel.textContent = error.message; }
+      });
+      languageSelect.addEventListener("change", async () => {
+        try { renderStatus(await post("/api/language/", { language: languageSelect.value })); }
+        catch (error) { errorLabel.textContent = error.message; }
+      });
+
+      seekBackBtn.addEventListener("click", () => { seekBy(-10); seekBackBtn.blur(); });
+      playPauseBtn.addEventListener("click", () => { togglePlayPause(); playPauseBtn.blur(); });
+      seekFwdBtn.addEventListener("click", () => { seekBy(10); seekFwdBtn.blur(); });
+
+      function adjustSyncOffset(delta) {
+        syncedOffsetSec = Number((syncedOffsetSec + delta).toFixed(1));
+        syncOffsetLabel.textContent = `${syncedOffsetSec > 0 ? "+" : ""}${syncedOffsetSec.toFixed(1)}s`;
+        lastSyncedText = null;
+        rebuildNativeTrackFromSynced();
+        syncSubtitleToVideoTime();
+      }
+      syncEarlierBtn.addEventListener("click", () => { adjustSyncOffset(-0.5); syncEarlierBtn.blur(); });
+      syncLaterBtn.addEventListener("click", () => { adjustSyncOffset(0.5); syncLaterBtn.blur(); });
+      stereoModeSelect.addEventListener("change", () => {
+        applyStereoMode(stereoModeSelect.value);
+        stereoModeSelect.blur();
+      });
+
+      loadSrtBtn.addEventListener("click", () => {
+        srtFileInput.click();
+        loadSrtBtn.blur();
+      });
+
+      srtFileInput.addEventListener("change", async (event) => {
+        const file = event.target.files?.[0];
+        await loadSrtFile(file);
+        srtFileInput.value = "";
+      });
+
+      document.querySelector("#font-up").addEventListener("click", () => {
+        fontSizePx = Math.min(40, fontSizePx + 2);
+        subLine.style.fontSize = `${fontSizePx}px`;
+      });
+      document.querySelector("#font-down").addEventListener("click", () => {
+        fontSizePx = Math.max(16, fontSizePx - 2);
+        subLine.style.fontSize = `${fontSizePx}px`;
+      });
+      toggleOrigBtn.addEventListener("click", () => {
+        showOriginal = !showOriginal;
+        toggleOrigBtn.className = showOriginal ? "primary" : "secondary";
+        renderSubtitles(lastCaptions);
+      });
+
+      function toggleFullscreen() {
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+        } else {
+          theater.requestFullscreen().catch(() => {});
+        }
+      }
+      fullscreenBtn.addEventListener("click", () => { toggleFullscreen(); fullscreenBtn.blur(); });
+      video.addEventListener("dblclick", (event) => {
+        event.preventDefault();
+        toggleFullscreen();
+      });
+      document.addEventListener("fullscreenchange", () => {
+        const track = ensureNativeTrack();
+        if (track) {
+          track.mode = document.fullscreenElement === video ? "showing" : "hidden";
+        }
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        const tag = event.target?.tagName;
+        if (tag === "SELECT" || tag === "INPUT" || tag === "TEXTAREA") return;
+
+        if (event.code === "Space" || event.key === "k" || event.key === "K") {
+          if (!video.src) return;
+          event.preventDefault();
+          togglePlayPause();
+        } else if (event.key === "ArrowLeft" || event.key === "j" || event.key === "J") {
+          if (!video.src) return;
+          event.preventDefault();
+          seekBy(-10);
+        } else if (event.key === "ArrowRight" || event.key === "l" || event.key === "L") {
+          if (!video.src) return;
+          event.preventDefault();
+          seekBy(10);
+        } else if (event.key === "ArrowUp") {
+          if (!video.src) return;
+          event.preventDefault();
+          video.volume = Math.min(1, Number((video.volume + 0.1).toFixed(2)));
+        } else if (event.key === "ArrowDown") {
+          if (!video.src) return;
+          event.preventDefault();
+          video.volume = Math.max(0, Number((video.volume - 0.1).toFixed(2)));
+        } else if (event.key === "m" || event.key === "M") {
+          if (!video.src) return;
+          event.preventDefault();
+          video.muted = !video.muted;
+        } else if (event.key === "s" || event.key === "S") {
+          event.preventDefault();
+          const options = Array.from(stereoModeSelect.options).map((o) => o.value);
+          const nextIdx = (options.indexOf(stereoModeSelect.value) + 1) % options.length;
+          stereoModeSelect.value = options[nextIdx];
+          applyStereoMode(stereoModeSelect.value);
+        } else if (event.key === "f" || event.key === "F") {
+          event.preventDefault();
+          toggleFullscreen();
+        } else if (/^[0-9]$/.test(event.key) && video.src && Number.isFinite(video.duration)) {
+          event.preventDefault();
+          video.currentTime = (Number(event.key) / 10) * video.duration;
+          syncSubtitleToVideoTime();
+        }
+      });
+
+      function triggerSrtDownload(jobId) {
+        const link = document.createElement("a");
+        link.href = `/api/srt/download/${encodeURIComponent(jobId)}/`;
+        link.download = "";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }
+
+      function populateFullVideoLog(cues, detectedLanguage) {
+        recordedIds.clear();
+        srtCues.length = 0;
+        const items = cues.map((cue, idx) => {
+          const item = document.createElement("div");
+          item.className = "log-item";
+          const meta = document.createElement("small");
+          meta.textContent = `[${formatShortTime(cue.start)} → ${formatShortTime(cue.end)}] ${detectedLanguage}`;
+          const text = document.createElement("div");
+          text.textContent = cue.text;
+          item.append(meta, text);
+          srtCues.push({
+            index: idx + 1,
+            start: cue.start,
+            end: cue.end,
+            sourceLanguage: detectedLanguage,
+            source: "",
+            translated: cue.text
+          });
+          return item;
+        });
+        transcriptLog.replaceChildren(...items);
+        logCountEl.textContent = String(cues.length);
+      }
+
+      function uploadVideoForSrt(file, sourceLanguage, targetLanguage) {
+        return new Promise((resolve, reject) => {
+          const formData = new FormData();
+          formData.append("video", file);
+          formData.append("source_language", sourceLanguage);
+          formData.append("target_language", targetLanguage);
+
+          const xhr = new XMLHttpRequest();
+          xhr.open("POST", "/api/srt/start/");
+          xhr.setRequestHeader("X-CSRFToken", csrfToken);
+          xhr.upload.onprogress = (event) => {
+            if (event.lengthComputable) {
+              const pct = Math.round((event.loaded / event.total) * 100);
+              srtStatusText.textContent = `Preparing video for full-length analysis… ${pct}%`;
+              srtProgressFill.style.width = `${Math.max(4, Math.round(pct * 0.1))}%`;
+            }
+          };
+          xhr.onload = () => {
+            try {
+              const data = JSON.parse(xhr.responseText);
+              if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+              else reject(new Error(data.error || "Could not start SRT analysis."));
+            } catch {
+              reject(new Error("Unexpected server response while starting SRT analysis."));
+            }
+          };
+          xhr.onerror = () => reject(new Error("Upload failed while sending video for analysis."));
+          xhr.send(formData);
+        });
+      }
+
+      downloadSrtBtn.addEventListener("click", async () => {
+        if (!currentMovieFile || srtJobRunning) return;
+
+        const cacheKey = `${currentMovieFile.name}|${currentMovieFile.size}|${currentMovieFile.lastModified}|${sourceSelect.value}|${languageSelect.value}`;
+        if (cachedSrtJob && cachedSrtJob.key === cacheKey) {
+          if (cachedSrtJob.cues && cachedSrtJob.cues.length > 0 && syncedSrtCues.length === 0) {
+            await activateSyncedSrt(
+              cachedSrtJob.cues,
+              `Synced SRT (${cachedSrtJob.detectedLanguage} · ${cachedSrtJob.cues.length} cues)`
+            );
+          }
+          triggerSrtDownload(cachedSrtJob.jobId);
+          return;
+        }
+
+        srtJobRunning = true;
+        downloadSrtBtn.disabled = true;
+        errorLabel.textContent = "";
+        srtStatusBar.classList.add("visible");
+        srtProgressFill.style.width = "4%";
+        srtStatusText.textContent = "Preparing video for full-length analysis…";
+
+        try {
+          const initial = await uploadVideoForSrt(
+            currentMovieFile,
+            sourceSelect.value,
+            languageSelect.value
+          );
+          const jobId = initial.job_id;
+
+          while (true) {
+            await new Promise((r) => setTimeout(r, 500));
+            const resp = await fetch(`/api/srt/status/${encodeURIComponent(jobId)}/`);
+            const job = await resp.json();
+            if (!resp.ok) throw new Error(job.error || "Failed checking SRT status.");
+
+            srtProgressFill.style.width = `${job.progress}%`;
+            if (job.state === "decoding") {
+              srtStatusText.textContent = "Extracting audio track from full video…";
+            } else if (job.state === "detecting") {
+              srtStatusText.textContent = "Detecting spoken language in video…";
+            } else if (job.state === "translating") {
+              const langLabel = job.detected_language ? `Detected: ${job.detected_language} · ` : "";
+              srtStatusText.textContent = `Analyzing vocals & translating to ${languageSelect.options[languageSelect.selectedIndex].text}… ${job.progress}% (${langLabel}${job.cue_count} cues)`;
+            } else if (job.state === "done") {
+              const cues = job.cues || [];
+              srtProgressFill.style.width = "100%";
+              srtStatusText.textContent = `Ready! Downloaded ${job.download_filename} · Detected: ${job.detected_language} · ${job.cue_count} cues (now synced to video; live translation stopped).`;
+              cachedSrtJob = { key: cacheKey, jobId, cues, detectedLanguage: job.detected_language };
+              populateFullVideoLog(cues, job.detected_language);
+              await activateSyncedSrt(
+                cues,
+                `Synced SRT (${job.detected_language} · ${cues.length} cues)`
+              );
+              triggerSrtDownload(jobId);
+              break;
+            } else if (job.state === "error") {
+              throw new Error(job.error || "SRT generation failed.");
+            }
+          }
+        } catch (error) {
+          errorLabel.textContent = error.message;
+          srtStatusText.textContent = `SRT generation failed: ${error.message}`;
+        } finally {
+          srtJobRunning = false;
+          downloadSrtBtn.disabled = !currentMovieFile;
+        }
+      });
+
+      clearLogBtn.addEventListener("click", () => {
+        recordedIds.clear();
+        srtCues.length = 0;
+        transcriptLog.replaceChildren();
+        logCountEl.textContent = "0";
+      });
+
+      async function refresh() {
+        try {
+          const response = await fetch("/api/status/");
+          renderStatus(await response.json());
+        } catch (error) {
+          errorLabel.textContent = error.message;
+        }
+      }
+
+      let fallbackTimer = null;
+      function connectStream() {
+        if (typeof EventSource === "undefined") {
+          refresh();
+          fallbackTimer = setInterval(refresh, 1000);
+          return;
+        }
+        const events = new EventSource("/api/stream/");
+        events.onmessage = (event) => {
+          try { renderStatus(JSON.parse(event.data)); }
+          catch (error) { errorLabel.textContent = error.message; }
+        };
+        events.onerror = () => {
+          if (!fallbackTimer) fallbackTimer = setInterval(refresh, 1500);
+        };
+        events.onopen = () => {
+          if (fallbackTimer) {
+            clearInterval(fallbackTimer);
+            fallbackTimer = null;
+          }
+        };
+      }
+
+      connectStream();
+    </script>
+  </body>
+</html>
