@@ -644,9 +644,14 @@
       function renderStatus(result) {
         currentState = result.state;
         currentActiveEngine = result.active_engine || "local";
+        const liveSupported = result.live_capture_supported !== false;
         const active = ["starting", "loading", "listening", "reconnecting"].includes(currentState);
-        startBtn.disabled = active;
+        startBtn.disabled = active || !liveSupported;
         stopBtn.disabled = !active;
+        if (!liveSupported) {
+          autoCaptionCheckbox.checked = false;
+          autoCaptionCheckbox.disabled = true;
+        }
         updateStatusBadge();
         if (result.error) {
           errorLabel.textContent = result.error;

@@ -93,6 +93,7 @@ class CaptionService:
             "source_language_name": SOURCE_LANGUAGES[self._source_language],
             "engine_mode": self._engine_mode,
             "active_engine": self._resolve_engine_kind_locked(),
+            "live_capture_supported": not bool(os.environ.get("RENDER")),
             "region": os.environ.get(
                 "AWS_REGION",
                 os.environ.get("AWS_DEFAULT_REGION", "us-east-1"),
@@ -157,6 +158,11 @@ class CaptionService:
             self._bump_version_locked()
 
     def start(self):
+        if os.environ.get("RENDER"):
+            raise RuntimeError(
+                "Live system-audio capture requires running CineCaption locally on your PC. "
+                "On Render, open a movie and use Download .SRT or Load .SRT."
+            )
         worker_to_join = None
         with self._lock:
             if self._worker and self._worker.is_alive():

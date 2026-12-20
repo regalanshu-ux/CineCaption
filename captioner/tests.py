@@ -197,6 +197,34 @@ class CaptionServiceTests(TestCase):
         for code in ("en", "ru", "nl", "it", "de", "es"):
             self.assertIn(code, CAPTION_LANGUAGES)
 
+    def test_render_env_disables_live_speaker_capture_cleanly(self):
+        service = CaptionService()
+        with patch.dict(os.environ, {"RENDER": "true"}, clear=False):
+            self.assertFalse(service.get_status()["live_capture_supported"])
+            with self.assertRaises(RuntimeError):
+                service.start()
+
+    def test_settings_accepts_render_hostname_from_env(self):
+        import importlib
+        import cinecaption.settings as settings_mod
+
+        with patch.dict(
+            os.environ,
+            {
+                "DJANGO_SECRET_KEY": "prod-secret-for-test",
+                "DEBUG": "False",
+                "RENDER_EXTERNAL_HOSTNAME": "cinecaption.onrender.com",
+            },
+            clear=False,
+        ):
+            importlib.reload(settings_mod)
+            self.assertEqual(settings_mod.SECRET_KEY, "prod-secret-for-test")
+            self.assertFalse(settings_mod.DEBUG)
+            self.assertIn("cinecaption.onrender.com", settings_mod.ALLOWED_HOSTS)
+            self.assertIn("https://cinecaption.onrender.com", settings_mod.CSRF_TRUSTED_ORIGINS)
+
+        importlib.reload(settings_mod)
+
 
 class SpeechPipelineTests(TestCase):
     def test_auto_transcribe_languages_match_requested_five(self):

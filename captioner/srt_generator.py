@@ -1,3 +1,4 @@
+import gc
 import logging
 import os
 import threading
@@ -20,7 +21,7 @@ from .services import _SOURCE_LANGUAGE_CODES
 
 logger = logging.getLogger(__name__)
 
-_MAX_STORED_JOBS = 6
+_MAX_STORED_JOBS = 2 if os.environ.get("RENDER") else 6
 _LANG_DETECT_SCAN_SECONDS = 600  # Inspect up to first 10 minutes for voiced dialogue
 _LANG_DETECT_SAMPLE_SECONDS = 30
 SRT_TIME_SHIFT_SECONDS = -5.0
@@ -213,11 +214,16 @@ def _decode_video_audio(video_path: str) -> np.ndarray:
         ) from exc
 
     raw_bytes = raw_buffer.getvalue()
+    raw_buffer.close()
+    del raw_buffer
     if not raw_bytes:
         raise RuntimeError("This video file does not contain any audio samples.")
 
     pcm = np.frombuffer(raw_bytes, dtype=np.int16)
-    return pcm.astype(np.float32) / 32768.0
+    audio = pcm.astype(np.float32) / 32768.0
+    del raw_bytes, pcm
+    gc.collect()
+    return audio
 
 
 class SrtJobManager:
@@ -396,6 +402,8 @@ class SrtJobManager:
         except Exception as error:
             logger.exception("SRT generation failed for job %s", job_id)
             self._update_job(job_id, state="error", error=str(error))
+        finally:
+            gc.collect()
 
 
 srt_job_manager = SrtJobManager()

@@ -172,7 +172,8 @@ class LocalSpeechTranslator:
 
             models_dir = _models_dir()
             models_dir.mkdir(parents=True, exist_ok=True)
-            threads = min(8, os.cpu_count() or 4)
+            max_threads = 4 if os.environ.get("RENDER") else 8
+            threads = min(max_threads, os.cpu_count() or 2)
             cached_only = cls._is_model_cached(model_name)
 
             model = None

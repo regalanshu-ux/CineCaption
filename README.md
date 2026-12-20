@@ -36,6 +36,19 @@ The overlay launches bottom-center above other windows. Click **Start** when you
 
 To use the browser dashboard or built-in movie player directly, run `python manage.py runserver 127.0.0.1:8765` and open <http://127.0.0.1:8765/> or <http://127.0.0.1:8765/player/>. The server is bound to localhost; do not expose it to your network.
 
+## Deploying Movie Player + `.SRT` Generator to Render
+
+A [render.yaml](render.yaml) blueprint is included for hosting `/player/` and full-video **Download .SRT** on Render:
+
+- **Build Command**: `pip install -r requirements.txt`
+- **Start Command**: `gunicorn cinecaption.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 300`
+- **Environment Variables**:
+  - `DJANGO_SECRET_KEY`: any random secret string
+  - `DEBUG`: `False`
+  - `CINECAPTION_LOCAL_MODEL`: `base` (or `tiny` if testing on a low-RAM instance; a 2 GB+ plan is recommended for full movies)
+
+Note: Render's `RENDER` and `RENDER_EXTERNAL_HOSTNAME` variables are detected automatically for `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`. Live PC speaker capture (`Start`) only runs locally on Windows; on Render, use **Open Movie** → **Download .SRT** / **Load .SRT**.
+
 ## Notes
 
 - English is the default subtitle language; Russian, Dutch, Italian, German, Spanish, and French are also selectable.
