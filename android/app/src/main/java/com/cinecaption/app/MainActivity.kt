@@ -77,6 +77,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var modelSpinner: Spinner
     private lateinit var stereoSpinner: Spinner
     private lateinit var generateBtn: Button
+    private lateinit var createSrtOnlyBtn: Button
     private lateinit var cancelBtn: Button
     private lateinit var seekBackBtn: Button
     private lateinit var playPauseBtn: Button
@@ -120,6 +121,13 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
                 loadVideo(uri)
+            }
+        }
+
+    private val createSrtVideoLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                startSrtOnlyFlow(uri)
             }
         }
 
@@ -174,6 +182,7 @@ class MainActivity : AppCompatActivity() {
         modelSpinner = findViewById(R.id.modelSpinner)
         stereoSpinner = findViewById(R.id.stereoSpinner)
         generateBtn = findViewById(R.id.generateBtn)
+        createSrtOnlyBtn = findViewById(R.id.createSrtOnlyBtn)
         cancelBtn = findViewById(R.id.cancelBtn)
         seekBackBtn = findViewById(R.id.seekBackBtn)
         playPauseBtn = findViewById(R.id.playPauseBtn)
@@ -261,10 +270,18 @@ class MainActivity : AppCompatActivity() {
         val pickMovie = View.OnClickListener {
             openVideoLauncher.launch(arrayOf("video/*"))
         }
+        val pickForSrtOnly = View.OnClickListener {
+            createSrtVideoLauncher.launch(arrayOf("video/*"))
+        }
         findViewById<Button>(R.id.openMovieBtn).setOnClickListener(pickMovie)
         findViewById<Button>(R.id.emptyPickBtn).setOnClickListener(pickMovie)
+        createSrtOnlyBtn.setOnClickListener(pickForSrtOnly)
+        findViewById<Button>(R.id.emptyCreateSrtBtn).setOnClickListener(pickForSrtOnly)
 
-        generateBtn.setOnClickListener { startOfflineSubtitleGeneration() }
+        generateBtn.setOnClickListener {
+            val uri = currentVideoUri ?: return@setOnClickListener
+            startOfflineSubtitleGeneration(uri, exportSrtOnly = false)
+        }
         cancelBtn.setOnClickListener { cancelGeneration() }
 
         seekBackBtn.setOnClickListener { seekBy(-10_000L) }
@@ -328,8 +345,23 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun startOfflineSubtitleGeneration() {
-        val videoUri = currentVideoUri ?: return
+    private fun startSrtOnlyFlow(uri: Uri) {
+        if (generationJob?.isActive == true) {
+            Toast.makeText(this, "Subtitle generation is already running.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        player?.pause()
+        val fileName = resolveFileName(uri)
+        currentMovieBaseName = fileName.substringBeforeLast('.', fileName).ifBlank { "movie" }
+        movieTitleText.text = "$fileName (.SRT only)"
+        cues = emptyList()
+        syncOffsetMs = 0L
+        syncOffsetText.text = "0.0s"
+        saveSrtBtn.isEnabled = false
+        startOfflineSubtitleGeneration(uri, exportSrtOnly = true)
+    }
+
+    private fun startOfflineSubtitleGeneration(videoUri: Uri, exportSrtOnly: Boolean) {
         if (generationJob?.isActive == true) return
 
         val selectedSource = sourceLanguages[sourceLangSpinner.selectedItemPosition].code
@@ -342,6 +374,7 @@ class MainActivity : AppCompatActivity() {
         nativeCancelFlagPtr = whisperBridge.createCancelFlag()
 
         generateBtn.isEnabled = false
+        createSrtOnlyBtn.isEnabled = false
         cancelBtn.visibility = View.VISIBLE
         progressBar.visibility = View.VISIBLE
         progressBar.progress = 2
@@ -449,10 +482,16 @@ class MainActivity : AppCompatActivity() {
                 progressBar.progress = 100
                 statusText.text = if (cues.isEmpty()) {
                     "No spoken dialogue detected ($detectedLang)."
+                } else if (exportSrtOnly) {
+                    "English .SRT ready ($detectedLang · ${cues.size} lines). Choose where to save."
                 } else {
                     "Synced $detectedLang → English (${cues.size} lines)"
                 }
-                updateSubtitleOverlay()
+                if (!exportSrtOnly) {
+                    updateSubtitleOverlay()
+                } else if (cues.isNotEmpty()) {
+                    createSrtLauncher.launch("${currentMovieBaseName}.en.srt")
+                }
             } catch (_: InterruptedException) {
                 statusText.text = "Subtitle generation cancelled."
             } catch (error: Exception) {
@@ -463,6 +502,7 @@ class MainActivity : AppCompatActivity() {
                     nativeCancelFlagPtr = 0L
                 }
                 generateBtn.isEnabled = currentVideoUri != null
+                createSrtOnlyBtn.isEnabled = true
                 cancelBtn.visibility = View.GONE
                 progressBar.visibility = View.GONE
             }

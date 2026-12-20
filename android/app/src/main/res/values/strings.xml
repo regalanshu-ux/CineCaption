@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">CineCaption</string>
     <string name="open_movie">Open Movie</string>
+    <string name="create_srt_only">Create .SRT Only</string>
     <string name="choose_movie_file">Choose Movie File</string>
     <string name="no_movie_selected">No movie selected</string>
     <string name="generate_subtitles">Generate English Subtitles (Offline)</string>

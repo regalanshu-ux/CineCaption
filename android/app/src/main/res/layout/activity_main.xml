@@ -30,6 +30,16 @@
                 android:textAllCaps="false"
                 android:textColor="#FFFFFF" />
 
+            <Button
+                android:id="@+id/createSrtOnlyBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginStart="6dp"
+                android:backgroundTint="#0F766E"
+                android:text="@string/create_srt_only"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF" />
+
             <TextView
                 android:id="@+id/movieTitleText"
                 android:layout_width="0dp"
@@ -166,6 +176,16 @@
                 android:layout_marginTop="16dp"
                 android:backgroundTint="#2563EB"
                 android:text="@string/choose_movie_file"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF" />
+
+            <Button
+                android:id="@+id/emptyCreateSrtBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:backgroundTint="#0F766E"
+                android:text="@string/create_srt_only"
                 android:textAllCaps="false"
                 android:textColor="#FFFFFF" />
         </LinearLayout>
