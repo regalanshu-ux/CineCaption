@@ -1,0 +1,2 @@
+-keep class com.cinecaption.app.WhisperBridge { *; }
+-keep class com.cinecaption.app.SubtitleCue { *; }

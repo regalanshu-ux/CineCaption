@@ -6,3 +6,10 @@ venv/
 models/
 .env
 *.log
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+android/local.properties
+android/app/src/main/cpp/whisper.cpp/
+CineCaption-offline.apk

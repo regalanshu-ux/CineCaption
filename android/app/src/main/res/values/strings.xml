@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CineCaption</string>
+    <string name="open_movie">Open Movie</string>
+    <string name="choose_movie_file">Choose Movie File</string>
+    <string name="no_movie_selected">No movie selected</string>
+    <string name="generate_subtitles">Generate English Subtitles (Offline)</string>
+    <string name="cancel">Cancel</string>
+    <string name="status_pick_movie">Open a movie from your phone to start.</string>
+    <string name="status_video_ready">Movie loaded. Tap Generate English Subtitles or Load .SRT.</string>
+    <string name="empty_title">Watch Movies with Offline English Subtitles</string>
+    <string name="empty_desc">Supports Russian, Dutch, Italian, German &amp; Spanish audio locally on your phone with ExoPlayer + whisper.cpp.</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="fullscreen">Fullscreen</string>
+    <string name="exit_fullscreen">Exit Full</string>
+    <string name="load_srt">Load .SRT</string>
+    <string name="save_srt">Save .SRT</string>
+</resources>

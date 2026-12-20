@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.CineCaption" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#2563EB</item>
+        <item name="colorSecondary">#0F766E</item>
+        <item name="android:statusBarColor">#090D16</item>
+        <item name="android:navigationBarColor">#111827</item>
+        <item name="android:windowBackground">#090D16</item>
+    </style>
+</resources>

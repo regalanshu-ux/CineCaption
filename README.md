@@ -49,6 +49,13 @@ A [render.yaml](render.yaml) blueprint is included for hosting `/player/` and fu
 
 Note: Render's `RENDER` and `RENDER_EXTERNAL_HOSTNAME` variables are detected automatically for `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`. Live PC speaker capture (`Start`) only runs locally on Windows; on Render, use **Open Movie** → **Download .SRT** / **Load .SRT**.
 
+## Android Offline App (`android/`)
+
+A standalone Kotlin + Media3 ExoPlayer + `whisper.cpp` Android app lives in [android/](android/) so you can watch movies and generate translated English subtitles **100% offline on your smartphone**:
+
+- **Downloadable APK via GitHub Actions**: Pushing to `main` runs [.github/workflows/build-apk.yml](.github/workflows/build-apk.yml), compiles `whisper.cpp` (`v1.7.4`) for `arm64-v8a` and `armeabi-v7a`, and attaches `CineCaption-offline.apk` under **Actions → Build Android APK → Artifacts**.
+- **How it works on your phone**: Pick a video file → tap **Generate English Subtitles (Offline)** (downloads `ggml-base.bin` ~142 MB or `ggml-tiny.bin` ~75 MB once to phone storage) → detects Russian, Dutch, Italian, German, or Spanish audio and syncs English `.srt` subtitles onto the video with VLC-style fullscreen overlay, `-10s`/`+10s`, `Sync -0.5s`/`+0.5s`, **Stereo Mode** (`Stereo`, `Mono`, `Left`, `Right`, `Reverse Stereo`), **Load .SRT**, and **Save .SRT**.
+
 ## Notes
 
 - English is the default subtitle language; Russian, Dutch, Italian, German, Spanish, and French are also selectable.
